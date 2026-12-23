@@ -9,11 +9,13 @@ export const IGNORE_KEY = 'analytics-ignore'
 const attempt = <T,>(fn: () => T, fallback: T): T => { try { return fn() } catch { return fallback } }
 const uid = () => attempt(() => crypto.randomUUID(), `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`)
 
-const stored = (store: Storage, key: string, make: () => string) => {
-  const found = attempt(() => store.getItem(key), null)
+const memory = new Map<string, string>() // when a browser blocks storage, the ids at least last until the page is closed, so its pages stay together
+const stored = (store: 'localStorage' | 'sessionStorage', key: string, make: () => string) => {
+  const found = attempt(() => window[store].getItem(key), null) ?? memory.get(key)
   if (found) return found
   const v = make()
-  attempt(() => store.setItem(key, v), null)
+  memory.set(key, v)
+  attempt(() => window[store].setItem(key, v), null)
   return v
 }
 
@@ -57,7 +59,7 @@ export function track(type: EventType, target?: string, opts: { once?: boolean }
     if (opts.once) { if (once.has(key)) return; once.add(key) }
     const { source, referrer } = origin()
     const row = {
-      visitor: stored(localStorage, 'a-vid', uid), session: stored(sessionStorage, 'a-sid', uid), type,
+      visitor: stored('localStorage', 'a-vid', uid), session: stored('sessionStorage', 'a-sid', uid), type,
       path: window.location.pathname, target: target?.slice(0, 200) ?? null, referrer: referrer || null, source: source || null,
       device: device(), browser: browser(), tz: attempt(() => Intl.DateTimeFormat().resolvedOptions().timeZone, ''),
     }
