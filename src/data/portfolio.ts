@@ -73,7 +73,7 @@ export const portfolio: Portfolio = {
   theme: { accent: '', mode: 'dark' },
 
   seo: {
-    siteUrl: 'https://md-ashim-raja.vercel.app',
+    siteUrl: 'https://www.ashimraja.me',
     title: 'MD Ashim Raja — React Native Developer',
     titleTemplate: '%s — MD Ashim Raja',
     description: 'React Native specialist focused on performant mobile apps and polished interactions. Available for selective remote freelance work.',

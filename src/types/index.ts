@@ -150,7 +150,21 @@ export interface ResearchContent { intro: SectionIntro; items: ResearchPaper[] }
 /** The resume shown on the home page: a copy of one built in the dashboard's resume builder, or null to build it from the site content. */
 export interface ResumeContent { id: string; data: ResumeData | null }
 
-export interface SideProject { kind?: ProjectKind; title: string; blurb: string; year: string; status: string; tech: string[]; href: string }
+/** One part of a side project with its own address, e.g. the storefront and the admin panel of a shop. */
+export interface SidePanel { label: string; href: string; text?: string; image?: string }
+
+export interface SideProject {
+  kind?: ProjectKind
+  title: string
+  blurb: string
+  year: string
+  status: string
+  tech: string[]
+  /** Main link: makes the whole heading clickable. Leave empty when the panels carry the links. */
+  href: string
+  highlights?: string[]
+  panels?: SidePanel[]
+}
 
 export interface AfterHoursContent {
   kicker: string

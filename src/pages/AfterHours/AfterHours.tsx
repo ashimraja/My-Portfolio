@@ -1,16 +1,17 @@
-import { ArrowLeft, ArrowUpRight } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useLayoutEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Reveal, Stagger, StaggerItem } from '@/components/animations/Reveal'
 import { RevealText } from '@/components/animations/RevealText'
 import { Lamp } from '@/components/afterhours/Lamp'
+import { SideProjectRow } from '@/components/afterhours/SideProjectRow'
 import { Button } from '@/components/ui/Button'
 import { KindToggle } from '@/components/ui/KindToggle'
 import { Footer } from '@/components/layout/Footer'
 import { useContent } from '@/content/ContentProvider'
 import { scrollToTarget } from '@/lib/scroll'
 import { useSeo } from '@/hooks/useSeo'
-import { KIND_LABEL, sideKindOf, type KindFilter } from '@/lib/projectKind'
+import { sideKindOf, type KindFilter } from '@/lib/projectKind'
 
 export default function AfterHours() {
   const c = useContent().content.afterHours
@@ -50,14 +51,7 @@ export default function AfterHours() {
             <Stagger as="ul" className="border-t border-border">
               {projects.map((p, i) => (
                 <StaggerItem as="li" key={p.title} className="border-b border-border">
-                  <a href={p.href} target="_blank" rel="noreferrer noopener" data-cursor="view" data-cursor-label="OPEN" className="group flex flex-col items-center gap-3 py-10 md:py-14">
-                    <span className="text-xs font-medium text-accent">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="t-title-lg flex items-center gap-3 transition-transform duration-500 group-hover:scale-[1.03]">
-                      {p.title}<ArrowUpRight aria-hidden className="h-7 w-7 opacity-0 transition-all duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:opacity-100 md:h-10 md:w-10" />
-                    </span>
-                    <span className="t-body max-w-xl">{p.blurb}</span>
-                    <span className="t-label"><span className="text-accent">{KIND_LABEL[sideKindOf(p)]}</span> — {p.tech.join(' · ')} — {p.year} — <span className="text-foreground">{p.status}</span></span>
-                  </a>
+                  <SideProjectRow p={p} index={i} />
                 </StaggerItem>
               ))}
             </Stagger>

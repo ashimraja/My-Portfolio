@@ -124,7 +124,11 @@ export const sections: SectionDef[] = [
   { id: 'afterhours', label: 'After Hours', group: 'Content', key: 'afterHours', fields: [
     strs('headline', 'Big headline (3 lines)'), ta('text', 'Intro text'),
     group('cta', 'Buttons', [t('primary', 'Main button'), t('secondary', 'Second button')]), t('projectsTitle', 'Projects heading'),
-    list('projects', 'Side projects', 'title', [t('title', 'Title'), { kind: 'select', key: 'kind', label: 'Type', options: ['web', 'mobile'], labels: { web: 'Web application', mobile: 'Mobile application' } }, ta('blurb', 'One line', 2), t('year', 'Year'), t('status', 'Status (e.g. Shipped)'), strs('tech', 'Technologies'), url('href', 'Link')], 'The section stays hidden while this list is empty.'),
+    list('projects', 'Side projects', 'title', [t('title', 'Title'), { kind: 'select', key: 'kind', label: 'Type', options: ['web', 'mobile'], labels: { web: 'Web application', mobile: 'Mobile application' } }, ta('blurb', 'One line', 2), t('year', 'Year'), t('status', 'Status (e.g. Shipped)'), strs('tech', 'Technologies'),
+      url('href', 'Main link (optional)', 'For a project with one address. If it has several (website + admin panel), leave this empty and add them under Panels.'),
+      strs('highlights', 'Key features (optional)', 'Short points shown under the project.'),
+      list('panels', 'Panels', 'label', [t('label', 'Name (e.g. Storefront, Admin panel)'), url('href', 'Link'), ta('text', 'What it does (optional)', 2), { kind: 'image', key: 'image', label: 'Screenshot (optional)', hint: 'A wide browser screenshot works best (about 16:10).' }], 'One card per part of the project, each with its own link and screenshot.'),
+    ], 'The section stays hidden while this list is empty.'),
   ] },
   { id: 'navigation', label: 'Navigation', group: 'Content', key: 'navigation', fields: [
     list('items', 'Menu items', 'label', [t('label', 'Label'), t('to', 'Page path (e.g. / or /after-hours)'), t('section', 'Section id on the home page (optional)'), { kind: 'select', key: 'icon', label: 'Show as icon', options: ['', 'lamp'] }]),
