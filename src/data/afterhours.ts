@@ -24,5 +24,19 @@ export const afterHours: AfterHoursContent = {
         { label: 'Admin panel', href: 'https://forever-ecommerce-admin-panel-ashim.vercel.app/', text: 'Add and remove products, see every order and update its status. Sign-in required.', image: '/after-hours/forever-admin.jpg' },
       ],
     },
+    {
+      kind: 'web',
+      title: 'Quickblog',
+      blurb: 'An AI-powered blog: readers search, read and comment, while a private dashboard drafts posts with Gemini.',
+      year: '2025',
+      status: 'Live',
+      tech: ['React', 'Tailwind CSS', 'Node.js', 'Express', 'MongoDB', 'Gemini AI', 'ImageKit'],
+      href: '',
+      highlights: ['AI-written drafts', 'Rich text editor', 'Free photo search', 'Comment moderation'],
+      panels: [
+        { label: 'Blog', href: 'https://ai-powered-personal-blog.vercel.app/', text: 'Search articles, filter them by topic and join in through the comments.', image: '/after-hours/quickblog-site.jpg' },
+        { label: 'Admin dashboard', href: 'https://ai-powered-personal-blog.vercel.app/', text: 'Write posts with AI help, publish or hide them and approve comments. Opens from the Login button.', image: '/after-hours/quickblog-admin.jpg' },
+      ],
+    },
   ],
 }
