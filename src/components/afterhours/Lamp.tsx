@@ -1,48 +1,66 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { usePrefersReducedMotion } from '@/hooks/useMediaQuery'
 import { createFluidSmoke, type FluidSmoke } from './fluidSmoke'
 
 /**
  * Pendant lamp that hangs from the top of the screen and swings toward the pointer / finger.
- * The room is dark: a "darkness" layer covers the page and is cut open by the lamp's cone, so
- * content is only really visible where the light falls. All geometry is driven by CSS variables
- * written from one rAF loop (no React re-renders while moving).
+ * The room is dark: a "darkness" layer covers the page and is open where the lamp's cone falls, so content is only really visible in the light.
  *
- *   --lx / --ly : light source (px)      --la : cone axis angle (deg, 180 = straight down)
+ * Light, darkness and lamp all turn rigidly around the hook, so the light is drawn once into one soft bitmap (paintLight) and then only
+ * rotated. Nothing on the page is repainted while the lamp swings, which is what keeps this room smooth on phones.
  */
 const FEATHER = 34         // soft edge width in degrees
+const HALF = 34            // half of the fully lit cone, in degrees
 const MAX_SWING = 30       // max sideways lamp angle in degrees
-const ROOM = 'rgba(7,6,5,'  // darkness colour
+const LIGHT_SCALE = 4      // css px per bitmap px: everything in it is a soft gradient, so a small bitmap looks the same
 
-// Conic masks are rebuilt from CSS vars, so they follow the lamp with zero JS string work per frame.
-const c0 = 80 // where the axis sits inside the gradient
-const HALF = 34
-const HA = `${HALF}deg`
-const start = `calc(var(--la) - ${c0}deg)`
-const darkMask = `conic-gradient(from ${start} at var(--lx) var(--ly), #000 0deg, #000 calc(${c0}deg - ${HA} - ${FEATHER}deg), transparent calc(${c0}deg - ${HA}), transparent calc(${c0}deg + ${HA}), #000 calc(${c0}deg + ${HA} + ${FEATHER}deg), #000 360deg)`
-// A smooth bell-shaped profile across the cone (no stripes, no visible edge): brightest on the axis, easing to nothing well inside the dark mask's opening.
-const glowStops = Array.from({ length: 21 }, (_, i) => {
-  const u = (i / 20) * 2 - 1 // -1..1 across the cone, slightly wider than the opening
-  const o = u * (HALF + 8)
-  const a = 0.32 * Math.exp(-3.2 * u * u)
-  return `rgba(255,${196 + Math.round(14 * Math.exp(-3 * u * u))},${124 + Math.round(16 * Math.exp(-3 * u * u))},${a.toFixed(3)}) calc(${c0}deg + ${o.toFixed(2)}deg)`
-})
-const glowCone = `conic-gradient(from ${start} at var(--lx) var(--ly), transparent 0deg, transparent calc(${c0}deg - ${HALF + 9}deg), ${glowStops.join(', ')}, transparent calc(${c0}deg + ${HALF + 9}deg), transparent 360deg)`
-// Half-planes split along the rim line (through --rx/--ry, perpendicular to the lamp axis): light exists only below it,
-// so no glow spills above or beside the neck. The narrow angular feather keeps the edge soft.
-const below = `conic-gradient(from calc(var(--la) - 90deg) at var(--rx) var(--ry), transparent 0deg, #000 9deg, #000 171deg, transparent 180deg, transparent 360deg)`
-const above = `conic-gradient(from calc(var(--la) - 90deg) at var(--rx) var(--ry), #000 0deg, transparent 9deg, transparent 171deg, #000 180deg, #000 360deg)`
-const reach = 'radial-gradient(circle at var(--lx) var(--ly), #000 0, rgba(0,0,0,.6) 36vh, transparent 98vh)'
+const unit = (v: number) => Math.min(1, Math.max(0, v))
+
+/** Draws darkness and warm glow for a lamp hanging straight down from (0, 0), sized to still cover a W × H screen when it is turned about that point. */
+function paintLight(cv: HTMLCanvasElement, W: number, H: number, geo: { s: number; cord: number; D: number }, dark: number) {
+  const R = Math.ceil(Math.hypot(W / 2, H)) + 12, top = Math.ceil(W * 0.36) + 12
+  const w = Math.ceil(R / LIGHT_SCALE), h = Math.ceil((R + top) / LIGHT_SCALE)
+  cv.width = w * 2; cv.height = h
+  Object.assign(cv.style, { width: `${w * 2 * LIGHT_SCALE}px`, height: `${h * LIGHT_SCALE}px`, left: `${-w * LIGHT_SCALE}px`, top: `${-top}px` })
+  const cx = cv.getContext('2d')!, img = cx.createImageData(w * 2, h), px = img.data
+  const vh = H / 100, rim = geo.cord + 98 * geo.s, deg = 180 / Math.PI
+  for (let j = 0; j < h; j++) {
+    const y = (j + 0.5) * LIGHT_SCALE - top
+    for (let i = 0; i < w; i++) { // the pattern is symmetric: work out one half, write both
+      const x = (i + 0.5) * LIGHT_SCALE
+      const angle = Math.atan2(x, y - geo.D) * deg, dist = Math.hypot(x, y - geo.D) // around the bulb
+      const below = unit((90 - Math.atan2(x, y - rim) * deg) / 9) // light exists only under the rim, so none spills beside the neck
+      // darkness: outside the cone, growing with distance from the bulb, and everything above the rim
+      const through = (1 - dark * unit((angle - HALF) / FEATHER)) * (1 - 0.55 * unit((dist - 26 * vh) / (66 * vh)) * below) * (1 - 0.97 * (1 - below))
+      // glow: a smooth bell across the cone that fades with distance, plus a small halo at the bulb
+      const u = angle / (HALF + 8), bell = Math.exp(-3 * u * u)
+      const reach = dist < 36 * vh ? 1 - (0.4 * dist) / (36 * vh) : 0.6 * unit((98 * vh - dist) / (62 * vh))
+      const a1 = 0.32 * Math.exp(-3.2 * u * u) * unit(HALF + 9 - angle) * reach * below, a2 = 0.28 * unit(1 - dist / (20 * vh)) * below
+      // both glows added like light (screen), over the faint tint of the dark; written out per channel because this runs for every pixel
+      const tint = (1 - through) * 0.022
+      const r = 1 - (1 - a1) * (1 - a2) * (1 - tint)
+      const gr = 1 - (1 - a1 * (196 + 14 * bell) / 255) * (1 - a2 * 0.745) * (1 - tint)
+      const b = 1 - (1 - a1 * (124 + 16 * bell) / 255) * (1 - a2 * 0.431) * (1 - tint)
+      const alpha = Math.max(1 - through * (1 - (r + gr + b) / 3), r, 1 / 255)
+      const noise = Math.random() - 0.5 // a little dither, so the long fades do not show bands
+      const o = (j * w * 2 + w + i) * 4, m = (j * w * 2 + w - 1 - i) * 4
+      px[o] = px[m] = (r / alpha) * 255; px[o + 1] = px[m + 1] = (gr / alpha) * 255; px[o + 2] = px[m + 2] = (b / alpha) * 255
+      px[o + 3] = px[m + 3] = alpha * 255 + noise
+    }
+  }
+  cx.putImageData(img, 0, 0)
+}
 
 export function Lamp() {
-  const root = useRef<HTMLDivElement>(null)
+  const light = useRef<HTMLDivElement>(null)
+  const bitmap = useRef<HTMLCanvasElement>(null)
   const lamp = useRef<HTMLDivElement>(null)
   const smoke = useRef<HTMLCanvasElement>(null)
   const fluidCv = useRef<HTMLCanvasElement>(null)
   const reduce = usePrefersReducedMotion()
 
-  useEffect(() => {
-    const host = root.current!, el = lamp.current!
+  useLayoutEffect(() => {
+    const beam = light.current!, el = lamp.current!
     let W = window.innerWidth, H = window.innerHeight
     const geom = () => {
       W = window.innerWidth; H = window.innerHeight
@@ -54,7 +72,12 @@ export function Lamp() {
     }
     let g = geom()
     let angle = reduce ? -10 : 0, vel = 0, st = 0, stVel = 0, target = angle, lastInput = -1e9, raf = 0, prev = performance.now()
-    let lastKey = ''
+    let painted = { W: 0, H: 0 }
+    const relight = () => { // a phone's address bar sliding away changes only the height a little: no need to redraw for that
+      if (W === painted.W && Math.abs(H - painted.H) < 140) return
+      painted = { W, H }; paintLight(bitmap.current!, W, H + 140, g, reduce ? 0.62 : 0.9)
+    }
+    relight()
 
     // Smoke: soft puffs leave the socket in world space, so when the lamp swings it drags a trail and the plume bends and curls behind it.
     const cv = smoke.current!, cx = cv.getContext('2d')!
@@ -64,9 +87,15 @@ export function Lamp() {
     // Preferred: a GPU fluid simulation over the top of the screen. The 2-D puff plume below is the fallback.
     const fluidH = () => Math.round(Math.min(H, 460))
     let fluid: FluidSmoke | null = null
-    if (!reduce) { try { fluid = createFluidSmoke(fluidCv.current!) } catch { fluid = null } }
-    cv.style.display = fluid ? 'none' : ''; fluidCv.current!.style.display = fluid ? '' : 'none'
-    fluid?.resize(W, fluidH())
+    let smoking = false, live = true
+    // Lit a moment later: preparing the simulation is the heaviest part of the page and would otherwise land in the middle of the page change.
+    const lightUp = window.setTimeout(async () => {
+      const made = await createFluidSmoke(fluidCv.current!).catch(() => null)
+      if (!live) { made?.dispose(); return }
+      fluid = made; fluid?.resize(W, fluidH()); prevSmoke = performance.now(); smoking = true
+    }, reduce ? 1e9 : 1100)
+    const phone = W < 768
+    let prevSmoke = 0
     let pcx = NaN, pcy = 0, pbx = 0, pby = 0
     const sprite = document.createElement('canvas'); sprite.width = sprite.height = 64
     const sg = sprite.getContext('2d')!, grad = sg.createRadialGradient(32, 32, 0, 32, 32, 32)
@@ -121,18 +150,8 @@ export function Lamp() {
       return [W / 2 - Math.sin(r) * dist, Math.cos(r) * dist] as const
     }
     const apply = () => {
-      el.style.transform = `rotate(${angle.toFixed(3)}deg)`
-      el.style.setProperty('--st', st.toFixed(4))
-      const [lx, ly] = proj(g.D + g.cord * st)
-      const key = `${lx.toFixed(1)}|${ly.toFixed(1)}|${angle.toFixed(2)}|${st.toFixed(3)}`
-      if (key === lastKey) return
-      lastKey = key
-      const [rx, ry] = proj(g.cord * (1 + st) + 98 * g.s) // centre of the rim, down the lamp's axis
-      host.style.setProperty('--rx', `${rx.toFixed(1)}px`)
-      host.style.setProperty('--ry', `${ry.toFixed(1)}px`)
-      host.style.setProperty('--lx', `${lx.toFixed(1)}px`)
-      host.style.setProperty('--ly', `${ly.toFixed(1)}px`)
-      host.style.setProperty('--la', `${(180 + angle).toFixed(2)}deg`)
+      const t = `rotate(${angle.toFixed(3)}deg) translateY(${(g.cord * st).toFixed(2)}px)` // the stretch of the cord slides everything down the axis
+      el.style.transform = t; beam.style.transform = t
     }
     const aim = (clientX: number) => {
       const m = Math.max(-1, Math.min(1, (clientX - W / 2) / (W / 2)))
@@ -141,7 +160,7 @@ export function Lamp() {
     }
     const onPointer = (e: PointerEvent) => aim(e.clientX)
     const onTouch = (e: TouchEvent) => { if (e.touches[0]) aim(e.touches[0].clientX) }
-    const onResize = () => { g = geom(); sizeCanvas(); fluid?.resize(W, fluidH()); apply() }
+    const onResize = () => { g = geom(); relight(); sizeCanvas(); fluid?.resize(W, fluidH()); apply() }
 
     const tick = (now: number) => {
       const dt = Math.min(0.033, (now - prev) / 1000); prev = now
@@ -155,7 +174,9 @@ export function Lamp() {
       const pull = Math.min(0.09, (Math.abs(vel) / 260) * 0.09 + Math.abs(vel) * 0.0002)
       stVel += (140 * (pull - st) - 7 * stVel) * dt; st += stVel * dt
       apply()
-      stepSmoke(Math.max(dt, 0.001), now)
+      // Smoke drifts slowly, so on phones every other frame is enough; the lamp itself still moves on every frame.
+      const since = now - prevSmoke
+      if (smoking && since > (phone ? 25 : 0)) { prevSmoke = now; stepSmoke(Math.min(0.05, Math.max(since / 1000, 0.001)), now) }
       raf = requestAnimationFrame(tick)
     }
 
@@ -168,6 +189,7 @@ export function Lamp() {
       raf = requestAnimationFrame(tick)
     }
     return () => {
+      live = false; window.clearTimeout(lightUp)
       cancelAnimationFrame(raf)
       fluid?.dispose()
       window.removeEventListener('resize', onResize); window.removeEventListener('pointermove', onPointer)
@@ -175,25 +197,20 @@ export function Lamp() {
     }
   }, [reduce])
 
-  const dark = reduce ? '.62)' : '.9)'
   return (
-    <div ref={root} aria-hidden style={{ ['--lx' as string]: '50vw', ['--ly' as string]: '30vh', ['--la' as string]: '180deg', ['--rx' as string]: '50vw', ['--ry' as string]: '40vh' }}>
-      {/* 1 — the room: darkness with a soft-edged cone cut out of it */}
-      <div className="pointer-events-none fixed inset-0 z-[30]" style={{ background: `${ROOM}${dark}`, maskImage: darkMask, WebkitMaskImage: darkMask }} />
-      {/* 2 — light gets weaker with distance from the bulb */}
-      <div className="pointer-events-none fixed inset-0 z-[30]" style={{ background: `radial-gradient(circle at var(--lx) var(--ly), transparent 0, transparent 26vh, ${ROOM}.55) 92vh)`, maskImage: below, WebkitMaskImage: below }} />
-      <div className="pointer-events-none fixed inset-0 z-[30]" style={{ background: `${ROOM}.97)`, maskImage: above, WebkitMaskImage: above }} />
-      {/* 3 — warm glow added on top of whatever the light touches */}
-      <div className="pointer-events-none fixed inset-0 z-[31] mix-blend-screen" style={{ background: glowCone, maskImage: `${reach}, ${below}`, WebkitMaskImage: `${reach}, ${below}`, maskComposite: 'intersect', WebkitMaskComposite: 'source-in' }} />
-      <div className="pointer-events-none fixed inset-0 z-[31] mix-blend-screen" style={{ background: 'radial-gradient(circle 20vh at var(--lx) var(--ly), rgba(255,190,110,.28), transparent 100%)', maskImage: below, WebkitMaskImage: below }} />
+    <div aria-hidden>
+      {/* darkness and glow, turning with the lamp */}
+      <div className="pointer-events-none fixed inset-0 z-[30] overflow-hidden">
+        <div ref={light} className="absolute left-1/2 top-0 h-0 w-0" style={{ transformOrigin: '0 0', willChange: 'transform' }}><canvas ref={bitmap} className="absolute max-w-none" /></div>
+      </div>
 
       <canvas ref={fluidCv} className="pointer-events-none fixed left-0 top-0 z-[34] w-full" style={{ height: 'min(100vh, 460px)' }} />
       <canvas ref={smoke} className="pointer-events-none fixed inset-0 z-[34] h-full w-full" />
 
       {/* the lamp */}
       <div ref={lamp} className="pointer-events-none fixed left-1/2 top-0 z-[35] w-0" style={{ transformOrigin: '0 0', willChange: 'transform' }}>
-        <div className="absolute left-0 top-0 -translate-x-1/2" style={{ width: 'calc(300px * var(--s))' }}>
-          <div className="mx-auto w-px bg-gradient-to-b from-[#3a332b] to-[#8a7358]" style={{ height: 'calc(var(--cord) * (1 + var(--st, 0)))' }} />
+        <div className="absolute left-0 -top-6 -translate-x-1/2" style={{ width: 'calc(300px * var(--s))' }}>
+          <div className="mx-auto w-px bg-gradient-to-b from-[#3a332b] to-[#8a7358]" style={{ height: 'calc(var(--cord) + 1.5rem)' }} />
           <LampSvg />
         </div>
       </div>

@@ -11,8 +11,10 @@ import { listenForClicks, track } from '@/lib/analytics'
 import Home from '@/pages/Home/Home'
 
 // Route-level code splitting: only Home is in the entry chunk.
-const ProjectPage = lazy(() => import('@/pages/Project/ProjectPage'))
-const AfterHours = lazy(() => import('@/pages/AfterHours/AfterHours'))
+const loadProject = () => import('@/pages/Project/ProjectPage')
+const loadAfterHours = () => import('@/pages/AfterHours/AfterHours')
+const ProjectPage = lazy(loadProject)
+const AfterHours = lazy(loadAfterHours)
 const BlogIndex = lazy(() => import('@/pages/Blog/BlogIndexPage'))
 const BlogPost = lazy(() => import('@/pages/Blog/BlogPostPage'))
 const ResearchIndex = lazy(() => import('@/pages/Research/ResearchIndexPage'))
@@ -25,6 +27,12 @@ export default function App() {
   const isAdmin = pathname.startsWith('/admin')
   useEffect(() => { track('pageview') }, [pathname])
   useEffect(() => listenForClicks(), [])
+  // Fetch the pages people open next once the first one has settled, so they slide in with their content instead of blank.
+  useEffect(() => {
+    if (isAdmin) return
+    const t = setTimeout(() => { loadAfterHours().catch(() => {}); loadProject().catch(() => {}) }, 2500)
+    return () => clearTimeout(t)
+  }, [isAdmin])
   return (
     <MotionConfig reducedMotion="user">
       <ScrollProgress />

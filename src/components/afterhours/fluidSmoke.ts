@@ -85,23 +85,28 @@ void main() {
 type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer; w: number; h: number }
 type Pair = { read: Target; write: Target; swap(): void }
 
-export function createFluidSmoke(canvas: HTMLCanvasElement): FluidSmoke | null {
+export async function createFluidSmoke(canvas: HTMLCanvasElement): Promise<FluidSmoke | null> {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' })
   if (!gl || !gl.getExtension('EXT_color_buffer_float')) return null
 
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)!
     gl.shaderSource(s, src); gl.compileShader(s)
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader')
     return s
   }
   const vs = compile(gl.VERTEX_SHADER, VERT)
   type Prog = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
   const progs = {} as Record<keyof typeof FRAG, Prog>
   try {
-    for (const k of Object.keys(FRAG) as (keyof typeof FRAG)[]) {
+    // Start every program first and let the driver build them in the background; asking for a result straight away would freeze the page meanwhile.
+    const ext = gl.getExtension('KHR_parallel_shader_compile')
+    const building = (Object.keys(FRAG) as (keyof typeof FRAG)[]).map((k) => {
       const p = gl.createProgram()!
       gl.attachShader(p, vs); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, FRAG[k])); gl.linkProgram(p)
+      return { k, p }
+    })
+    for (const { p } of building) for (let i = 0; ext && i < 60 && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR); i++) await new Promise((r) => setTimeout(r, 16))
+    for (const { k, p } of building) {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link')
       const u: Prog['u'] = {}
       const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number
@@ -163,7 +168,7 @@ export function createFluidSmoke(canvas: HTMLCanvasElement): FluidSmoke | null {
   return {
     resize(w, h) {
       W = Math.max(1, w); H = Math.max(1, h)
-      const dpr = Math.min(W < 768 ? 1 : 1.5, window.devicePixelRatio || 1) // smoke is soft anyway; a phone's GPU has the light cone to draw too
+      const dpr = 1 // smoke is soft: a sharper canvas looks the same and costs far more
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr)
       alloc()
     },
@@ -186,7 +191,7 @@ export function createFluidSmoke(canvas: HTMLCanvasElement): FluidSmoke | null {
       pass('vorticity', vel.write, (u) => { tex(u.uVel, vel.read); tex(u.uCurl, curl); gl.uniform2f(u.uTexel, tx[0], tx[1]); gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uStrength, 9) })
       vel.swap()
       pass('divergence', div, (u) => { tex(u.uVel, vel.read); gl.uniform2f(u.uTexel, tx[0], tx[1]) })
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 10; i++) {
         pass('pressure', pres.write, (u) => { tex(u.uP, pres.read); tex(u.uDiv, div); gl.uniform2f(u.uTexel, tx[0], tx[1]) })
         pres.swap()
       }

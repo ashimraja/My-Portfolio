@@ -1,11 +1,13 @@
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion'
 import { useLocation, type Location } from 'react-router-dom'
 import { flushSync } from 'react-dom'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { usePrefersReducedMotion } from '@/hooks/useMediaQuery'
 import { easeInOut } from '@/lib/animations'
+import { useContent } from '@/content/ContentProvider'
 import { landOnSection, scrollToTarget } from '@/lib/scroll'
 
+const isNight = (l: Location) => l.pathname.startsWith('/after-hours')
 const DURATION = 0.8 // the sheet's single sweep up
 
 /**
@@ -55,14 +57,23 @@ export function PageTransition({ children }: { children: (location: Location) =>
   }, [location, reduce, sheetY, dim])
 
   const sweeping = pages.length > 1
+  // After Hours is a night room. Its page carries the dark colours itself (below), so it is already dark while it slides in and before its code
+  // has loaded, and the page it covers keeps its own colours; the document follows once it has landed.
+  const night = !sweeping && isNight(pages[0])
+  const { content } = useContent()
+  useLayoutEffect(() => {
+    const root = document.documentElement, bar = document.querySelector('meta[name="theme-color"]')
+    if (night) root.dataset.theme = 'night'; else delete root.dataset.theme
+    bar?.setAttribute('content', night ? '#050505' : root.dataset.mode === 'light' ? '#ffffff' : '#141413')
+  }, [night, content]) // again when the saved content arrives, since that re-applies the site's colour mode
   return (
     <>
       <motion.div style={{ opacity: dim }} aria-hidden className="pointer-events-none fixed inset-0 z-[49] bg-black" />
       {pages.map((loc, i) => {
         const sheet = sweeping && i === pages.length - 1
         return (
-          <motion.div key={loc.pathname} data-sheet={sheet || undefined} style={{ y: sheet ? sheetTransform : 0 }} aria-hidden={sheet || undefined}
-            className={sheet ? 'pointer-events-none fixed inset-0 z-50 overflow-hidden border-t border-foreground/10 bg-background shadow-[0_-30px_70px_-24px_rgba(0,0,0,0.4)] will-change-transform' : undefined}>
+          <motion.div key={loc.pathname} data-sheet={sheet || undefined} style={{ y: sheet ? sheetTransform : 0 }} aria-hidden={sheet || undefined} data-theme={isNight(loc) ? 'night' : undefined}
+            className={sheet ? 'pointer-events-none fixed inset-0 z-50 overflow-hidden border-t border-foreground/10 bg-background shadow-[0_-30px_70px_-24px_rgba(0,0,0,0.4)] text-foreground will-change-transform' : isNight(loc) ? 'min-h-screen bg-background text-foreground' : undefined}>
             {children(loc)}
           </motion.div>
         )

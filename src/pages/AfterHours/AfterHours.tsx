@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { useLayoutEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Reveal, Stagger, StaggerItem } from '@/components/animations/Reveal'
 import { RevealText } from '@/components/animations/RevealText'
@@ -16,13 +16,6 @@ import { sideKindOf, type KindFilter } from '@/lib/projectKind'
 export default function AfterHours() {
   const c = useContent().content.afterHours
   useSeo('After Hours', c.text, '/after-hours')
-  // Night room: swap the palette tokens at the root while this page is mounted.
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = 'night'
-    const bar = document.querySelector('meta[name="theme-color"]') // the phone browser's own bar goes dark with the room
-    bar?.setAttribute('content', '#050505')
-    return () => { delete document.documentElement.dataset.theme; bar?.setAttribute('content', document.documentElement.dataset.mode === 'light' ? '#ffffff' : '#141413') }
-  }, [c]) // again when the saved content arrives, since that re-applies the site's colour mode
   const navigate = useNavigate()
   const [filter, setFilter] = useState<KindFilter>('all')
   const counts: Record<KindFilter, number> = { all: c.projects.length, mobile: c.projects.filter((p) => sideKindOf(p) === 'mobile').length, web: c.projects.filter((p) => sideKindOf(p) === 'web').length }
@@ -32,7 +25,7 @@ export default function AfterHours() {
 
   return (
     <>
-      <button onClick={goBack} data-cursor="hover" className="fixed left-4 top-4 z-[60] flex items-center gap-2 rounded-full border border-border bg-background/70 px-5 py-3 text-sm font-medium backdrop-blur-md transition-colors hover:border-accent hover:text-accent sm:left-6 sm:top-6">
+      <button onClick={goBack} data-cursor="hover" className="fixed left-4 top-4 z-[60] flex items-center gap-2 rounded-full border border-border bg-background/90 px-5 py-3 text-sm font-medium transition-colors hover:border-accent hover:text-accent sm:left-6 sm:top-6">
         <ArrowLeft size={16} aria-hidden /> Go back
       </button>
       <main id="main" className="relative">
