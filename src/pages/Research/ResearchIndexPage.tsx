@@ -8,10 +8,11 @@ import { useSeo } from '@/hooks/useSeo'
 import { publishedPapers } from '@/lib/research'
 
 export default function ResearchIndexPage() {
+  const { ready } = useContent()
   const { intro, items } = useContent().content.research
   const papers = publishedPapers(items)
   useSeo('Research', intro.title, '/research')
-  if (!papers.length) return <Navigate to="/" replace />
+  if (!papers.length) return ready ? <Navigate to="/" replace /> : <div className="min-h-screen" /> // the saved content may still be on its way: only redirect once it is in
   return (
     <>
       <main id="main">

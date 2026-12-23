@@ -19,13 +19,14 @@ export function useActiveSection(ids: string[], enabled: boolean) {
       setActive(current)
       if (current !== 'top') track('section', current, { once: true })
     }
-    const schedule = update // cheap: a handful of rect reads, and setState bails out when the section is unchanged
+    let raf = 0
+    const schedule = () => { raf ||= requestAnimationFrame(() => { raf = 0; update() }) } // at most one measurement per frame, however many events arrive
     update()
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
     const mo = new MutationObserver(schedule) // a lazy section mounting shifts the layout without a scroll event
     mo.observe(document.getElementById('root') ?? document.body, { childList: true, subtree: true })
-    return () => { window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); mo.disconnect() }
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); mo.disconnect() }
   }, [ids, enabled])
   return enabled ? active : ''
 }

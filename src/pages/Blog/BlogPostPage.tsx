@@ -9,11 +9,12 @@ import { useSeo } from '@/hooks/useSeo'
 import { formatDate, hasBody, readMinutes, sortedPosts } from '@/lib/blog'
 
 export default function BlogPostPage() {
+  const { ready } = useContent()
   const { slug = '' } = useParams()
   const items = useContent().content.blog.items
   const post = items.find((p) => p.slug === slug)
   useSeo(post?.title, post?.excerpt, `/blog/${slug}`)
-  if (!post) return <Navigate to="/blog" replace />
+  if (!post) return ready ? <Navigate to="/blog" replace /> : <div className="min-h-screen" /> // the saved content may still be on its way: only redirect once it is in
 
   const posts = sortedPosts(items).filter(hasBody)
   const next = posts.length > 1 ? posts[(posts.findIndex((p) => p.slug === post.slug) + 1) % posts.length] : undefined

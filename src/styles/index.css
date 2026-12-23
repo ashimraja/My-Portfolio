@@ -139,6 +139,8 @@ main { overflow-x: clip; }
 /* Custom cursor: the native one is hidden only while it is active, and never inside [data-cursor-system] (the puzzle). */
 html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button, html.has-custom-cursor [data-cursor] { cursor: none; }
 html.has-custom-cursor [data-cursor-system], html.has-custom-cursor [data-cursor-system] * { cursor: pointer !important; }
+.cube-inner { display: none; }
+[data-turning] .cube-inner { display: block; }
 html.has-custom-cursor [data-cursor-system] .cube-stage, html.has-custom-cursor [data-cursor-system] .cube-stage * { cursor: grab !important; }
 html.has-custom-cursor [data-cursor-system] .cube-stage:active, html.has-custom-cursor [data-cursor-system] .cube-stage:active * { cursor: grabbing !important; }
 html.has-custom-cursor [data-cursor-system] button:disabled { cursor: not-allowed !important; }
@@ -151,8 +153,21 @@ html:not(.has-custom-cursor) :is(a[href], button:not(:disabled), [role='button']
 
 @keyframes pulse-dot { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
 .pulse-dot { animation: pulse-dot 2s ease-out infinite; }
-@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
-.pulse-ring { animation: pulse-ring 2.2s ease-out infinite; }
+/* Transform and opacity only, so the endless pulse costs no repainting on phones. */
+@keyframes pulse-ring { 0% { transform: scale(1); opacity: 0.55; } 70%, 100% { transform: scale(2.4); opacity: 0; } }
+.pulse-ring { position: relative; }
+.pulse-ring::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; animation: pulse-ring 2.2s ease-out infinite; }
+
+/* Name intro (IntroLoader): transforms only, run by the compositor, so it stays smooth while the page mounts behind it. */
+@keyframes intro-rise { from { transform: translate3d(0, 110%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes intro-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes intro-lift { to { transform: translate3d(0, -100%, 0); } }
+.intro { will-change: transform; }
+.intro-letter { display: inline-block; transform: translate3d(0, 110%, 0); will-change: transform; }
+.intro[data-run] .intro-letter { animation: intro-rise 0.7s var(--ease-out-expo) both; }
+.intro-bar { transform: scaleX(0); transform-origin: left; }
+.intro[data-run] .intro-bar { animation: intro-fill 1.1s linear both; }
+.intro[data-lift] { animation: intro-lift 0.7s cubic-bezier(0.76, 0, 0.24, 1) forwards; }
 
 @media (prefers-reduced-motion: reduce) {
   /* Elements marked .allow-motion (e.g. the puzzle tiles) keep their short functional slide. */

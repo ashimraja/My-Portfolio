@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
 import { Fragment } from 'react'
-import { maskWord, staggerContainer, viewport } from '@/lib/animations'
+import { maskWord, maskWordStill, staggerContainer, viewport } from '@/lib/animations'
 import { parseEmphasis } from '@/lib/utils'
 import { useIntroDone } from '@/lib/intro'
+import { usePrefersReducedMotion } from '@/hooks/useMediaQuery'
 
 interface Props {
   lines: string | string[]
@@ -22,6 +23,7 @@ export function RevealText({ lines, as = 'div', className, delay = 0, gap = 0.06
   const arr = Array.isArray(lines) ? lines : [lines]
   const label = arr.join(' ').replace(/\*/g, '')
   const introDone = useIntroDone()
+  const word = usePrefersReducedMotion() ? maskWordStill : maskWord
   const hasEm = arr.some((l) => parseEmphasis(l).some((s) => s.em))
   // Quiet = the primary colour at lower opacity and regular weight; strong = the primary colour.
   // Only two-part headings (and ones given an explicit tone) take the primary colour; a plain one-line heading stays in the text colour, so the colour is used for contrast, not everywhere.
@@ -36,7 +38,7 @@ export function RevealText({ lines, as = 'div', className, delay = 0, gap = 0.06
             seg.text.split(' ').filter(Boolean).map((w, wi) => (
               <Fragment key={`${si}-${wi}`}>
                 <span className="inline-block overflow-hidden align-bottom pb-[0.22em] -mb-[0.22em] pr-[0.1em] -mr-[0.1em] pl-[0.04em] -ml-[0.04em]">
-                  <motion.span variants={maskWord} className={`inline-block will-change-transform ${quiet(li, seg.em) ? 'font-normal text-accent/45' : accented ? 'text-accent' : ''}`}>{w}</motion.span>
+                  <motion.span variants={word} className={`inline-block ${quiet(li, seg.em) ? 'font-normal text-accent/45' : accented ? 'text-accent' : ''}`}>{w}</motion.span>
                 </span>{' '}
               </Fragment>
             )),

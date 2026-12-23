@@ -14,10 +14,10 @@ export const spring = {
 
 export const viewport = { once: true, margin: '-10% 0px -10% 0px' } as const
 
-/** Level 1 — subtle */
+/** Level 1 — subtle. Opacity and movement only: animating a blur over whole blocks stutters on phones. */
 export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 28, filter: 'blur(6px)' },
-  visible: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: duration.base, ease } },
+  hidden: { opacity: 0, y: 28 },
+  visible: { opacity: 1, y: 0, transition: { duration: duration.base, ease } },
 }
 export const fadeIn: Variants = {
   hidden: { opacity: 0 },
@@ -31,7 +31,10 @@ export const staggerContainer = (gap: number = stagger.base, delay = 0): Variant
   hidden: {},
   visible: { transition: { staggerChildren: gap, delayChildren: delay } },
 })
+/** Whole `transform` strings (not the `y` shorthand) let the browser's compositor run these, which keeps them smooth on phones. */
 export const maskWord: Variants = {
-  hidden: { y: '110%' },
-  visible: { y: '0%', transition: { duration: duration.slow, ease } },
+  hidden: { transform: 'translateY(130%)' }, // past the mask's extra room for descenders, so no letter tops peek out while waiting
+  visible: { transform: 'translateY(0%)', transition: { duration: duration.slow, ease } },
 }
+/** Reduced motion: the framework only skips the shorthands by itself, so the masked words are simply shown. */
+export const maskWordStill: Variants = { hidden: { transform: 'translateY(0%)' }, visible: { transform: 'translateY(0%)' } }

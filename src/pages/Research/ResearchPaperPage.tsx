@@ -9,11 +9,12 @@ import { useSeo } from '@/hooks/useSeo'
 import { formatDate, hasPaperBody, publishedPapers } from '@/lib/research'
 
 export default function ResearchPaperPage() {
+  const { ready } = useContent()
   const { slug = '' } = useParams()
   const papers = publishedPapers(useContent().content.research.items)
   const paper = papers.find((p) => p.slug === slug) // unpublished papers have no public page
   useSeo(paper?.title, paper?.abstract, `/research/${slug}`)
-  if (!paper) return <Navigate to="/research" replace />
+  if (!paper) return ready ? <Navigate to="/research" replace /> : <div className="min-h-screen" /> // the saved content may still be on its way: only redirect once it is in
 
   const next = papers.length > 1 ? papers[(papers.findIndex((p) => p.slug === paper.slug) + 1) % papers.length] : undefined
   const doiUrl = paper.doi ? `https://doi.org/${paper.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//, '')}` : ''

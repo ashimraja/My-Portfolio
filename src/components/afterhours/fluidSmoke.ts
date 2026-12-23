@@ -163,7 +163,7 @@ export function createFluidSmoke(canvas: HTMLCanvasElement): FluidSmoke | null {
   return {
     resize(w, h) {
       W = Math.max(1, w); H = Math.max(1, h)
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1)
+      const dpr = Math.min(W < 768 ? 1 : 1.5, window.devicePixelRatio || 1) // smoke is soft anyway; a phone's GPU has the light cone to draw too
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr)
       alloc()
     },

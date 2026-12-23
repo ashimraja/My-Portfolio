@@ -21,6 +21,8 @@ export function applyMode(mode?: string) {
   const root = document.documentElement
   if (mode === 'light') root.dataset.mode = 'light'
   else delete root.dataset.mode
+  // Phone browsers tint their own bar with this, so it follows the page.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'light' ? '#ffffff' : '#141413')
 }
 
 /** Sets the site's primary (accent) colour. Invalid values are ignored so a typo can never break the page. */

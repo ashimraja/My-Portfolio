@@ -8,9 +8,10 @@ import { useSeo } from '@/hooks/useSeo'
 import { sortedPosts } from '@/lib/blog'
 
 export default function BlogIndexPage() {
+  const { ready } = useContent()
   const { intro, items } = useContent().content.blog
   useSeo('Blog', intro.title, '/blog')
-  if (!items.length) return <Navigate to="/" replace />
+  if (!items.length) return ready ? <Navigate to="/" replace /> : <div className="min-h-screen" /> // the saved content may still be on its way: only redirect once it is in
   return (
     <>
       <main id="main">

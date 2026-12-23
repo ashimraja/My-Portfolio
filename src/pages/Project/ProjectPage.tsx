@@ -20,11 +20,12 @@ const Bullets = ({ items }: { items: string[] }) => (
 )
 
 export default function ProjectPage() {
+  const { ready } = useContent()
   const { slug = '' } = useParams()
   const projects = useContent().content.projects.items
   const p = projects.find((x) => x.slug === slug)
   useSeo(p?.title, p?.summary, `/work/${slug}`)
-  if (!p) return <Navigate to="/" replace />
+  if (!p) return ready ? <Navigate to="/" replace /> : <div className="min-h-screen" /> // the saved content may still be on its way: only redirect once it is in
   const next = projects[(projects.findIndex((x) => x.slug === p.slug) + 1) % projects.length]
   const web = kindOf(p) === 'web'
   // The facts differ by kind: apps list the platforms they ship on, web apps the address they run at.

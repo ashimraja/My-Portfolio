@@ -87,7 +87,7 @@ export function Navbar() {
       <header className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex justify-center overflow-x-clip px-3 sm:top-4 sm:px-5">
         <motion.div style={{ x: mx, y: my }} className="w-full max-w-[1120px]">
           <motion.div animate={{ y: hidden && !open ? '-140%' : '0%' }} transition={{ duration: 0.5, ease }}>
-          <div className={`pointer-events-auto relative flex items-center justify-between gap-4 rounded-full border py-2 pl-5 pr-2 backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-500 ${scrolled ? 'border-foreground/15 bg-background/80 shadow-[0_10px_34px_-14px_rgba(0,0,0,0.45)]' : 'border-foreground/10 bg-background/45 shadow-[0_6px_24px_-16px_rgba(0,0,0,0.3)]'}`}>
+          <div className={`pointer-events-auto relative flex items-center justify-between gap-4 rounded-full border py-2 pl-5 pr-2 md:backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-500 ${scrolled ? 'border-foreground/15 bg-background/95 md:bg-background/80 shadow-[0_10px_34px_-14px_rgba(0,0,0,0.45)]' : 'border-foreground/10 bg-background/90 md:bg-background/45 shadow-[0_6px_24px_-16px_rgba(0,0,0,0.3)]'}`}>
             <Link to="/" aria-label={`${portfolio.name} — home`} data-cursor="hover" className="flex shrink-0 items-center leading-none">
               <span className="text-base font-semibold tracking-tight sm:text-[1.05rem]">{first}{rest && <span className="font-medium text-foreground/45"> {rest}</span>}</span>
             </Link>

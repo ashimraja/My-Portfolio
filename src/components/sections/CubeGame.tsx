@@ -37,6 +37,7 @@ export function CubeGame() {
 
   const turn = useCallback((m: Move, ms = 260) => new Promise<void>((resolve) => {
     busy.current = true
+    stage.current?.toggleAttribute('data-turning', true) // the inside of the cube is only visible while a layer turns
     const dur = reduce ? 90 : ms
     const t0 = performance.now()
     const step = (now: number) => {
@@ -44,6 +45,7 @@ export function CubeGame() {
       cubies.current.forEach((_, i) => paint(i, m, ease(t) * m.q * (Math.PI / 2)))
       if (t < 1) return requestAnimationFrame(step)
       commit(cubies.current, m); paintAll(); busy.current = false
+      stage.current?.toggleAttribute('data-turning', false)
       resolve()
     }
     requestAnimationFrame(step)
@@ -56,6 +58,13 @@ export function CubeGame() {
     apply()
     const ro = new ResizeObserver(apply); ro.observe(el)
     return () => ro.disconnect()
+  }, [])
+
+  // Each 3D face is a graphics layer the browser re-sorts on every scrolled frame of the page, so the cube only exists while it is near the screen.
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => { if (fit.current) fit.current.style.display = e.isIntersecting ? '' : 'none' }, { rootMargin: '30% 0px' })
+    io.observe(box.current!)
+    return () => io.disconnect()
   }, [])
 
   // Start scrambled (instantly, no animation) so there is something to solve.
@@ -109,13 +118,14 @@ export function CubeGame() {
         <div ref={stage} className="relative h-0 w-0 [transform-style:preserve-3d]">
           {cubies.current.map((c, i) => (
             <div key={i} ref={(el) => { nodes.current[i] = el }} className="absolute [transform-style:preserve-3d]" style={{ width: S, height: S, left: -S / 2, top: -S / 2 }}>
-              {FACES.map((f) => (
-                <div key={`k${f.name}`} className="absolute inset-0 [backface-visibility:hidden]" style={{ background: '#121211', transform: `${f.css} translateZ(${S / 2}px)` }} />
-              ))}
-              {stickerFaces(c).map((f) => (
-                <div key={f.name} data-sticker data-cubie={i} data-face={FACES.indexOf(f)} className="absolute inset-[5px] rounded-[9px] [backface-visibility:hidden]"
-                  style={{ background: f.color, transform: `${f.css} translateZ(${S / 2 + 0.6}px)` }} />
-              ))}
+              {FACES.map((f) => {
+                const outer = stickerFaces(c).includes(f) // sticker and black plastic share one face (one layer); inner faces show only mid-turn
+                return (
+                  <div key={f.name} className={`absolute inset-0 [backface-visibility:hidden] ${outer ? '' : 'cube-inner'}`} style={{ background: '#121211', boxShadow: outer ? '0 0 0 0.7px #121211' : undefined, transform: `${f.css} translateZ(${S / 2}px)` }}>{/* the hairline shadow closes the seams between neighbours */}
+                    {outer && <div data-sticker data-cubie={i} data-face={FACES.indexOf(f)} className="absolute inset-[5px] rounded-[9px]" style={{ background: f.color }} />}
+                  </div>
+                )
+              })}
             </div>
           ))}
         </div>

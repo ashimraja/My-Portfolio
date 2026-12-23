@@ -19,8 +19,10 @@ export default function AfterHours() {
   // Night room: swap the palette tokens at the root while this page is mounted.
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = 'night'
-    return () => { delete document.documentElement.dataset.theme }
-  }, [])
+    const bar = document.querySelector('meta[name="theme-color"]') // the phone browser's own bar goes dark with the room
+    bar?.setAttribute('content', '#050505')
+    return () => { delete document.documentElement.dataset.theme; bar?.setAttribute('content', document.documentElement.dataset.mode === 'light' ? '#ffffff' : '#141413') }
+  }, [c]) // again when the saved content arrives, since that re-applies the site's colour mode
   const navigate = useNavigate()
   const [filter, setFilter] = useState<KindFilter>('all')
   const counts: Record<KindFilter, number> = { all: c.projects.length, mobile: c.projects.filter((p) => sideKindOf(p) === 'mobile').length, web: c.projects.filter((p) => sideKindOf(p) === 'web').length }

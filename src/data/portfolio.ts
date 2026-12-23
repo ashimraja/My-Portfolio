@@ -70,7 +70,7 @@ export const portfolio: Portfolio = {
 
   footer: { legal: '© 2026 MD Ashim Raja' },
 
-  theme: { accent: '', mode: 'dark' },
+  theme: { accent: '', mode: 'light' },
 
   seo: {
     siteUrl: 'https://www.ashimraja.me',
